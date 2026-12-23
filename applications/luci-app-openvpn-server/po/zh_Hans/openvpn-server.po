@@ -15,6 +15,42 @@ msgstr ""
 msgid "OpenVPN Server"
 msgstr "OpenVPN 服务器"
 
+msgid "User Status"
+msgstr "用户状态"
+
+msgid "User"
+msgstr "用户"
+
+msgid "Remote IP"
+msgstr "远端 IP"
+
+msgid "Assigned IP"
+msgstr "分配 IP"
+
+msgid "Online Time"
+msgstr "在线时间"
+
+msgid "Connected Since"
+msgstr "连接时间"
+
+msgid "Upload"
+msgstr "上传流量"
+
+msgid "Download"
+msgstr "下载流量"
+
+msgid "Connected users: %d"
+msgstr "当前连接用户：%d"
+
+msgid "No clients are currently connected."
+msgstr "当前没有客户端连接。"
+
+msgid "OpenVPN status data is unavailable."
+msgstr "OpenVPN 状态数据不可用。"
+
+msgid "OpenVPN server is not running."
+msgstr "OpenVPN 服务器未运行。"
+
 #: applications/luci-app-openvpn-server/luasrc/model/cbi/openvpn-server/openvpn-server.lua:4
 msgid "An easy config OpenVPN Server Web-UI"
 msgstr "易于使用的 OpenVPN 服务器 Web-UI"
@@ -123,3 +159,9 @@ msgstr "特殊代码"
 #: applications/luci-app-openvpn-server/luasrc/model/cbi/openvpn-server/openvpn-server.lua:63
 msgid "(!)Special Code you know that add in to client .ovpn file"
 msgstr "(!)特殊代码将自动合并到客户端的 .ovpn 配置文件中"
+
+msgid "ZX279133 AES-GCM offload (DCO)"
+msgstr "ZX279133 AES-GCM 硬件加速（DCO）"
+
+msgid "Use subnet topology and AES-256-GCM or AES-128-GCM. This removes compression, fragmentation and cipher fallback. Download a new client profile after enabling it. Turning it off keeps AES-GCM in software."
+msgstr "启用后使用子网拓扑和 AES-256-GCM 或 AES-128-GCM，移除压缩、分片和备用加密算法。请重新下载客户端配置。关闭后保留 AES-GCM，改用软件处理。"

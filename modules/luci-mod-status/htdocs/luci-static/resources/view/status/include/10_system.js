@@ -1,6 +1,7 @@
 'use strict';
 'require baseclass';
 'require rpc';
+'require uci';
 
 var callGetUnixtime = rpc.declare({
 	object: 'luci',
@@ -50,7 +51,8 @@ return baseclass.extend({
 			L.resolveDefault(callCPUInfo(), {}),
 			L.resolveDefault(callCPUUsage(), {}),
 			L.resolveDefault(callLuciVersion(), { revision: _('unknown version'), branch: 'LuCI' }),
-			L.resolveDefault(callGetUnixtime(), 0)
+			L.resolveDefault(callGetUnixtime(), 0),
+			uci.load('system')
 		]);
 	},
 
@@ -65,14 +67,24 @@ return baseclass.extend({
 
 		luciversion = luciversion.branch;
 
+		var cpuUsageText = cpuusage.cpuusage;
+		if (L.hasSystemFeature('zte_npu'))
+			cpuUsageText = (cpuUsageText || '?') + ', NPU Flows: ' + (cpuusage.flows?.hw ?? '?') +
+				', SW Flows: ' + (cpuusage.flows?.sw ?? '?');
+
 		var datestr = null;
 
 		if (unixtime) {
-			var date = new Date(unixtime * 1000);
+			var date = new Date(unixtime * 1000),
+			    zn = uci.get('system', '@system[0]', 'zonename')?.replaceAll(' ', '_') || 'UTC',
+			    ts = uci.get('system', '@system[0]', 'clock_timestyle') || 0,
+			    hc = uci.get('system', '@system[0]', 'clock_hourcycle') || 0;
 
 			datestr = new Intl.DateTimeFormat(undefined, {
 				dateStyle: 'medium',
-				timeStyle: 'long'
+				timeStyle: (ts == 0) ? 'long' : 'full',
+				hourCycle: (hc == 0) ? undefined : hc,
+				timeZone: zn
 			}).format(date);
 		}
 
@@ -95,7 +107,7 @@ return baseclass.extend({
 				systeminfo.load[1] / 65535.0,
 				systeminfo.load[2] / 65535.0
 			) : null,
-			_('CPU usage (%)'),    cpuusage.cpuusage
+			_('CPU usage (%)'),    cpuUsageText
 		];
 
 		var table = E('table', { 'class': 'table' });

@@ -2,8 +2,12 @@
 	"luci-mod-status-index": {
 		"description": "Grant access to main status display",
 		"read": {
+			"cgi-io": [ "exec" ],
 			"file": {
 				"/etc/board.json": [ "read" ],
+				"/usr/libexec/luci-arp": [ "exec" ],
+				"/tmp/luci-client-history.json": [ "read" ],
+				"/sys/kernel/debug/ppe/bridge_hosts": [ "read" ],
 				"/proc/sys/net/netfilter/nf_conntrack_count": [ "read" ],
 				"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],
 				"/www/luci-static/resources/view/status/include": [ "list" ]
@@ -66,7 +70,8 @@
 			},
 			"ubus": {
 				"file": [ "exec" ],
-				"iwinfo": [ "assoclist", "devices", "info" ]
+				"iwinfo": [ "assoclist", "devices", "info" ],
+				"hostapd.*": [ "get_clients" ]
 			}
 		},
 		"write": {

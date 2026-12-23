@@ -61,6 +61,12 @@ const callLuciWirelessDevices = rpc.declare({
 	expect: { '': {} }
 });
 
+const callWirelessStatus = rpc.declare({
+	object: 'network.wireless',
+	method: 'status',
+	expect: { '': {} }
+});
+
 const callLuciBoardJSON = rpc.declare({
 	object: 'luci-rpc',
 	method: 'getBoardJSON'
@@ -361,11 +367,13 @@ function refreshWirelessState() {
 		return _wirelessInit;
 
 	const wifiDevices = uci.sections('wireless', 'wifi-device');
-	const qcaOnly = wifiDevices.length > 0 && wifiDevices.every(function(device) {
-		return (device.type == 'qcawifi' || device.type == 'qcawificfg80211');
+	const configOnly = wifiDevices.length > 0 && wifiDevices.every(function(device) {
+		// Legacy MT7615 DBDC uses ra0/rax0 radio sections; MT798x uses ra/rax.
+		return ((device.type == 'mt_dbdc' && /^ra[xiyez]?0$/.test(device['.name'])) ||
+			device.type == 'qcawifi' || device.type == 'qcawificfg80211');
 	});
 
-	if (qcaOnly)
+	if (configOnly)
 		return Promise.resolve();
 
 	_wirelessInit = L.resolveDefault(callLuciWirelessDevices(), {}).then(function(radios) {
@@ -407,12 +415,14 @@ function refreshWirelessState() {
 
 function waitForWirelessState() {
 	const wifiDevices = uci.sections('wireless', 'wifi-device');
-	const hasQcaWifi = wifiDevices.some(function(device) {
-		return (device.type == 'qcawifi' || device.type == 'qcawificfg80211');
+	const hasConfigOnlyWifi = wifiDevices.some(function(device) {
+		// Legacy MT7615 DBDC uses ra0/rax0 radio sections; MT798x uses ra/rax.
+		return ((device.type == 'mt_dbdc' && /^ra[xiyez]?0$/.test(device['.name'])) ||
+			device.type == 'qcawifi' || device.type == 'qcawificfg80211');
 	});
 	const refresh = refreshWirelessState();
 
-	return hasQcaWifi ? Promise.resolve() : refresh;
+	return hasConfigOnlyWifi ? Promise.resolve() : refresh;
 }
 
 function initNetworkState(refresh) {
@@ -1442,6 +1452,27 @@ Network = baseclass.extend(/** @lends LuCI.network.prototype */ {
 
 			return rv;
 		}, this));
+	},
+
+	/** Return VAP names for the specified radio types, without driver probes. */
+	getWifiRuntimeIfnames(types = ['qcawifi', 'qcawificfg80211']) {
+		// netifd supplies VAP names without probing disabled radios or creating VAPs.
+		return L.resolveDefault(callWirelessStatus(), {}).then((radios) => {
+			const names = Object.create(null);
+			for (const iface of uci.sections('wireless', 'wifi-iface')) {
+				const radio = radios[iface.device];
+				if (!radio || !types.includes(uci.get('wireless', iface.device, 'type')))
+					continue;
+				names[iface['.name']] = null;
+				if (!radio.up || radio.disabled || iface.disabled == '1' ||
+				    uci.get('wireless', iface.device, 'disabled') == '1')
+					continue;
+				const live = (radio.interfaces || []).find((net) => net.section == iface['.name']);
+				if (live?.ifname)
+					names[iface['.name']] = live.ifname;
+			}
+			return names;
+		});
 	},
 
 	/**

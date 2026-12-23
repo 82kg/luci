@@ -344,6 +344,18 @@ msgstr "TCP 拥塞控制算法"
 msgid "TCP congestion control algorithm."
 msgstr "TCP 拥塞控制算法。"
 
+msgid "Running status: %s, TCP congestion control algorithm is %s"
+msgstr "当前NAT1状态：%s，TCP 拥塞控制算法为 %s"
+
+msgid "Broadcom Fullcone NAT1"
+msgstr "Broadcom Fullcone NAT1"
+
+msgid "Disabled"
+msgstr "已禁用"
+
+msgid "Unknown"
+msgstr "未知"
+
 #: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/forwards.js:346
 #: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/rules.js:463
 #: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/snats.js:339
@@ -544,6 +556,15 @@ msgstr "基于硬件的流量卸载，可能支持 NAT。"
 #: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js:83
 msgid "Hardware flow offloading"
 msgstr "硬件流量卸载"
+
+msgid "Hardware offloading protocols"
+msgstr "硬件加速协议"
+
+msgid "IPv4+v6 acceleration"
+msgstr "IPv4+v6加速"
+
+msgid "IPv4 acceleration"
+msgstr "IPv4加速"
 
 #: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/ipsets.js:145
 msgid "IP (range)"
@@ -1555,3 +1576,48 @@ msgstr "最多 65536 个条目。"
 #: applications/luci-app-firewall/htdocs/luci-static/resources/tools/firewall.js:338
 msgid "valid firewall mark"
 msgstr "有效的防火墙标记"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/custom.js
+msgid "Custom rules are shell commands executed after each firewall restart, after the default ruleset has been loaded. Use nft commands for the nftables firewall. Saving applies the rules immediately."
+msgstr "自定义规则是 Shell 命令，每次防火墙重启并加载默认规则后执行。nftables 防火墙请使用 nft 命令。保存后立即应用规则。"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/custom.js
+msgid "Custom rules have been saved and applied."
+msgstr "自定义规则已保存并应用。"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/custom.js
+msgid "Unable to save or apply custom rules: %s"
+msgstr "无法保存或应用自定义规则：%s"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/custom.js
+msgid "Invalid shell script."
+msgstr "Shell 脚本语法错误。"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/custom.js
+msgid "Unable to restart the firewall."
+msgstr "无法重启防火墙。"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+msgid "MediaTek HNAT"
+msgstr "MediaTek HNAT"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+msgid "Hardware NAT offloading using the MediaTek vendor driver."
+msgstr "使用 MediaTek 原厂驱动的硬件 NAT 卸载。"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+msgid "Qualcomm NSS ECM acceleration"
+msgstr "Qualcomm NSS ECM 加速"
+
+#: applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+msgid "Automatically select the acceleration engine in ECM Auto mode."
+msgstr "在 ECM Auto 模式下自动选择加速引擎。"
+
+msgid "PPE bind rate threshold"
+msgstr "PPE 绑定阈值"
+
+msgid "Packets per second required for hardware flow binding. Applies to both L2B and L3 on all active PPE engines. Default: 30 pps."
+msgstr "触发硬件流绑定所需的每秒包数，同时应用于所有已启用 PPE 引擎的 L2B 和 L3。默认：30 pps。"
+
+msgid "%s all others"
+msgstr "%s其他所有流量"

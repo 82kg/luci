@@ -48,6 +48,60 @@ function renderStatus(isRunning) {
 	]);
 }
 
+function getClientStatus() {
+	return L.resolveDefault(
+		fs.exec_direct('/usr/libexec/luci-openvpn-server-status', [], 'json'),
+		{ clients: [] });
+}
+
+function renderClientStatus(status) {
+	const clients = Array.isArray(status?.clients) ? status.clients : [];
+	const table = E('div', {
+		'class': 'table cbi-section-table',
+		'style': 'min-width:52rem'
+	}, [
+		E('div', { 'class': 'tr table-titles' }, [
+			E('div', { 'class': 'th' }, _('User')),
+			E('div', { 'class': 'th' }, _('Remote IP')),
+			E('div', { 'class': 'th' }, _('Assigned IP')),
+			E('div', { 'class': 'th' }, _('Online Time')),
+			E('div', { 'class': 'th' }, _('Connected Since')),
+			E('div', { 'class': 'th' }, _('Upload')),
+			E('div', { 'class': 'th' }, _('Download'))
+		])
+	]);
+
+	if (!clients.length) {
+		table.appendChild(E('div', { 'class': 'tr placeholder' }, [
+			E('div', { 'class': 'td' }, [
+				E('em', {}, [ status?.running === false
+					? _('OpenVPN server is not running.')
+					: (status?.available === false
+						? _('OpenVPN status data is unavailable.')
+						: _('No clients are currently connected.')) ])
+			])
+		]));
+	}
+	else {
+		for (const client of clients) {
+			table.appendChild(E('div', { 'class': 'tr' }, [
+				E('div', { 'class': 'td', 'data-title': _('User') }, client.common_name || '-'),
+				E('div', { 'class': 'td', 'data-title': _('Remote IP') }, client.remote_ip || '-'),
+				E('div', { 'class': 'td', 'data-title': _('Assigned IP') }, client.virtual_address || '-'),
+				E('div', { 'class': 'td', 'data-title': _('Online Time') }, '%t'.format(+client.online_seconds || 0)),
+				E('div', { 'class': 'td', 'data-title': _('Connected Since') }, client.connected_since || '-'),
+				E('div', { 'class': 'td', 'data-title': _('Upload') }, '%1024.2mB'.format(+client.bytes_received || 0)),
+				E('div', { 'class': 'td', 'data-title': _('Download') }, '%1024.2mB'.format(+client.bytes_sent || 0))
+			]));
+		}
+	}
+
+	return E('div', { 'style': 'width:100%;min-width:0' }, [
+		E('p', {}, [ _('Connected users: %d').format(clients.length) ]),
+		E('div', { 'style': 'width:100%;overflow-x:auto' }, [ table ])
+	]);
+}
+
 function notifyError(err) {
 	const msg = (err && err.message) ? err.message : String(err || _('Unknown error'));
 	ui.addNotification(null, E('p', {}, msg), 'error');
@@ -212,25 +266,55 @@ function normalizePKIPaths() {
 	}
 }
 
+const zxCiphers = [ 'AES-256-GCM', 'AES-128-GCM' ];
+
+function zxDCOEnabled(sid) {
+	const v = uci.get('openvpn', sid) || {};
+	return v.topology === 'subnet' && v.allow_compression === 'no' &&
+		!v.comp_lzo && !v.compress && !v.fragment && !v.data_ciphers_fallback &&
+		!/^(1|true|yes|on)$/i.test(v.disable_dco) &&
+		Array.isArray(v.data_ciphers) && v.data_ciphers.join(':') === zxCiphers.join(':');
+}
+
 return view.extend({
-	render() {
+	load() {
+		return Promise.all([
+			uci.load('openvpn'),
+			L.resolveDefault(fs.exec('/etc/openvpn/has-zx-dco.sh'), {})
+		]).then(([, res]) => {
+			const v = uci.get('openvpn', 'myvpn');
+			return res.code === 0 && v && !v.config && /^tun[0-9]*$/.test(v.dev);
+		});
+	},
+
+	render(hasZxDCO) {
 		const m = new form.Map('openvpn', _('OpenVPN Server'),
 			_('An easy config OpenVPN Server Web-UI'));
-		let s, o;
+		let s, o, dco;
+		const clientStatusNode = E('div', {
+			'id': 'openvpn_client_status',
+			'style': 'width:100%;min-width:0'
+		}, [
+			E('em', {}, [ _('Collecting data...') ])
+		]);
 
 		s = m.section(form.TypedSection);
 		s.anonymous = true;
 		s.render = function() {
-			poll.add(function() {
+			const statusNode = E('p', { id: 'openvpn_server_status' }, [
+				_('Collecting data...')
+			]);
+			const updateServiceStatus = function() {
 				return getServiceStatus().then(function(running) {
-					const node = document.getElementById('openvpn_server_status');
-					if (node)
-						dom.content(node, renderStatus(running));
+					dom.content(statusNode, renderStatus(running));
 				});
-			});
+			};
+
+			updateServiceStatus();
+			poll.add(updateServiceStatus);
 
 			return E('div', { class: 'cbi-section' }, [
-				E('p', { id: 'openvpn_server_status' }, [ _('Collecting data...') ])
+				statusNode
 			]);
 		};
 
@@ -240,6 +324,7 @@ return view.extend({
 
 		s.tab('basic', _('Base Setting'));
 		s.tab('code', _('Special Code'));
+		s.tab('status', _('User Status'));
 
 		o = s.taboption('basic', form.Flag, 'enabled', _('Enable'));
 		o.rmempty = false;
@@ -274,10 +359,46 @@ return view.extend({
 		o.datatype = 'string';
 		o.placeholder = '10.8.0.0 255.255.255.0';
 
+		if (hasZxDCO) {
+			dco = s.taboption('basic', form.Flag, '_zx_dco', _('ZX279133 AES-GCM offload (DCO)'),
+				_('Use subnet topology and AES-256-GCM or AES-128-GCM. This removes compression, fragmentation and cipher fallback. Download a new client profile after enabling it. Turning it off keeps AES-GCM in software.'));
+			dco.rmempty = false;
+			dco.cfgvalue = function(sid) {
+				return zxDCOEnabled(sid) ? '1' : '0';
+			};
+			dco.write = function(sid, value) {
+				if (value === this.cfgvalue(sid))
+					return;
+
+				if (value === '0') {
+					uci.set('openvpn', sid, 'disable_dco', '1');
+					return;
+				}
+
+				for (const opt of [ 'disable_dco', 'comp_lzo', 'compress', 'fragment', 'data_ciphers_fallback' ])
+					uci.unset('openvpn', sid, opt);
+
+				setSectionValues('openvpn', sid, {
+					topology: 'subnet',
+					allow_compression: 'no',
+					data_ciphers: zxCiphers.slice()
+				});
+			};
+		}
+
 		o = s.taboption('basic', CBIEditableList, 'push', _('Client Settings'),
 			_('Set route 192.168.0.0 255.255.255.0 and dhcp-option DNS 192.168.0.1 base on your router'));
 		o.optional = true;
 		o.rmempty = true;
+		if (dco) {
+			o.formvalue = function(sid) {
+				const values = CBIEditableList.prototype.formvalue.call(this, sid);
+				if (!values || dco.formvalue(sid) !== '1')
+					return values;
+
+				return values.filter(v => !/^(?:--)?(?:comp-lzo|compress|allow-compression|fragment|data-ciphers-fallback)(?:\s|$)/.test(v));
+			};
+		}
 
 		o = s.taboption('basic', form.Button, '_download', _('OpenVPN Client config file'),
 			_('If you are using IOS client, please download this .ovpn file and send it via QQ or Email to your IOS device'));
@@ -305,7 +426,24 @@ return view.extend({
 			return fs.write('/etc/openvpn-addon.conf', '');
 		};
 
-		return m.render();
+		o = s.taboption('status', form.DummyValue, '_client_status');
+		o.renderWidget = function() {
+			return clientStatusNode;
+		};
+
+		return m.render().then(function(mapEl) {
+			const updateClientStatus = function() {
+				return getClientStatus().then(function(status) {
+					dom.content(clientStatusNode, renderClientStatus(status));
+				});
+			};
+
+			poll.add(updateClientStatus, 5);
+
+			return updateClientStatus().then(function() {
+				return mapEl;
+			});
+		});
 	},
 
 	handleDownload(ev) {
